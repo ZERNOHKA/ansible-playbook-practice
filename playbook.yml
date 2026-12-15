@@ -2,16 +2,72 @@
 - name: Настроить Nginx
   hosts: webservers
   become: true
-  tasks:
-    - name: Установить Nginx
-      ansible.builtin.apt:
-        name: nginx
-        state: present
-        update_cache: true
-        cache_valid_time: 3600
+  vars:
+    site_name: lesson10.local
+    site_root: /var/www/lesson10
+    site_log_dir: /var/log/nginx/lesson10
+    site_directories:
+      - "{{ site_root }}"
+      - "{{ site_root }}/public"
+      - "{{ site_log_dir }}"
 
-    - name: Запустить Nginx и включить автозапуск
+  tasks:
+    - name: Настроить сайт на Ubuntu
+      when: ansible_facts['distribution'] == 'Ubuntu'
+      block:
+        - name: Установить Nginx
+          ansible.builtin.apt:
+            name: nginx
+            state: present
+            update_cache: true
+            cache_valid_time: 3600
+
+        - name: Создать папки сайта
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: directory
+            mode: '0755'
+          loop: "{{ site_directories }}"
+
+        - name: Сохранить страницу сайта
+          ansible.builtin.copy:
+            content: |
+              <!doctype html>
+              <html lang="ru">
+              <meta charset="utf-8">
+              <title>Практика Ansible</title>
+              <h1>Практика Ansible</h1>
+            dest: "{{ site_root }}/public/index.html"
+            mode: '0644'
+
+        - name: Записать конфигурацию сайта
+          ansible.builtin.template:
+            src: lesson10.conf.j2
+            dest: /etc/nginx/sites-available/lesson10.conf
+            mode: '0644'
+          notify: Конфигурация Nginx изменилась
+
+        - name: Включить сайт
+          ansible.builtin.file:
+            src: /etc/nginx/sites-available/lesson10.conf
+            path: /etc/nginx/sites-enabled/lesson10.conf
+            state: link
+          notify: Конфигурация Nginx изменилась
+
+        - name: Запустить Nginx и включить автозапуск
+          ansible.builtin.service:
+            name: nginx
+            state: started
+            enabled: true
+
+  handlers:
+    - name: Проверить конфигурацию Nginx
+      listen: Конфигурация Nginx изменилась
+      ansible.builtin.command: nginx -t
+      changed_when: false
+
+    - name: Перечитать конфигурацию Nginx
+      listen: Конфигурация Nginx изменилась
       ansible.builtin.service:
         name: nginx
-        state: started
-        enabled: true
+        state: reloaded

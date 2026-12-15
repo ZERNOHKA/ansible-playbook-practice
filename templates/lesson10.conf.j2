@@ -1,0 +1,10 @@
+server {
+    listen 80;
+    server_name {{ site_name }};
+
+    root {{ site_root }}/public;
+    index index.html;
+
+    access_log {{ site_log_dir }}/access.log;
+    error_log {{ site_log_dir }}/error.log;
+}

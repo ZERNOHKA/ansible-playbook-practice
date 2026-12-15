@@ -1,27 +1,27 @@
-# Практическая работа «Написание playbook»
+# Практическая работа «Улучшение playbook»
 
-Для запуска нужен сервер Ubuntu с `systemd`, доступом по SSH и пользователем с правами `sudo`. В `inventory.ini` указан адрес временного стенда. Перед запуском укажите адрес, SSH-порт и пользователя своего сервера.
+Доработал плейбук настройки Nginx к занятию 10. Список каталогов вынесен в переменную, каталоги создаются одной задачей через `loop`. Задачи настройки собраны в `block` с условием запуска на Ubuntu. Когда меняется конфигурация или подключается сайт, `notify` вызывает два обработчика с общим `listen`. Они сначала запускают `nginx -t`, затем перечитывают конфигурацию.
+
+## Запуск
+
+В `inventory.ini` записаны параметры временного стенда. Перед запуском укажите адрес, SSH-порт и пользователя своего Ubuntu-сервера с `systemd` и `sudo`.
 
 ```sh
 ansible-playbook -i inventory.ini playbook.yml
 ansible-playbook -i inventory.ini playbook.yml
-ansible-playbook -i inventory.ini install-git.yml
-ansible-playbook -i inventory.ini remove-git.yml
-ansible-playbook -i inventory.ini remove-git.yml
 ```
 
-Если `sudo` требует пароль, добавьте `-K` к командам `ansible-playbook`.
+При парольном `sudo` добавьте `-K`. На сервере можно проверить учебную страницу командой `curl -H 'Host: lesson10.local' http://127.0.0.1/`.
 
-## Результат проверки
+## Проверка
 
-Проверка выполнена по SSH от пользователя `deploystage` на временной Ubuntu 24.04 LTS в WSL. Для `become` на стенде использовался `sudo` без пароля.
+Плейбук запущен по SSH на временной Ubuntu 24.04 с `systemd`.
 
-| Проверка | Результат |
+| Прогон | Результат |
 | --- | --- |
-| Первый запуск `playbook.yml` | `changed=1`, Nginx установлен |
-| `nginx -v` | `nginx/1.24.0 (Ubuntu)` |
-| `systemctl is-active nginx` и `systemctl is-enabled nginx` | `active` и `enabled` |
-| Повторный запуск `playbook.yml` | Обе задачи `ok`, итог `changed=0` |
-| `install-git.yml` и `git --version` | `changed=1`, `git version 2.43.0` |
-| `remove-git.yml` и `git --version` | `changed=1`, команда Git не найдена, код `127` |
-| Повторный запуск `remove-git.yml` | `changed=0`, Nginx остался `active` |
+| Первый запуск | `changed=6`, конфигурация проверена и перечитана, сайт ответил `HTTP 200` |
+| Повторный запуск | `changed=0`, обработчики не запускались |
+| Смена `site_name` через `-e site_name=lesson10-test.local` | `changed=2`, обработчики выполнились, сайт ответил `HTTP 200` на новое имя |
+| Возврат исходного `site_name` | `changed=2`, сайт снова ответил `HTTP 200` на `lesson10.local` |
+
+После каждого прогона Nginx был `active` и `enabled`.
